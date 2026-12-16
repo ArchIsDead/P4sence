@@ -29,28 +29,9 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Fetch Discord SDK
-        env:
-          SDK_REPO: ${{ secrets.SDK_REPO }}
-          SDK_TOKEN: ${{ secrets.SDK_TOKEN }}
-        run: |
-          if [ -f android/app/libs/discord_partner_sdk.aar ]; then
-            exit 0
-          fi
-          test -n "$SDK_REPO" || { echo "SDK_REPO secret is empty"; exit 1; }
-          test -n "$SDK_TOKEN" || { echo "SDK_TOKEN secret is empty"; exit 1; }
-          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $SDK_TOKEN" "https://api.github.com/repos/$SDK_REPO")
-          echo "repo status $STATUS"
-          test "$STATUS" = "200" || { echo "token cannot see $SDK_REPO"; exit 1; }
-          curl -sS -H "Authorization: Bearer $SDK_TOKEN" "https://api.github.com/repos/$SDK_REPO/contents/" | grep '"name"' || true
-          curl -fsSL \
-            -H "Authorization: Bearer $SDK_TOKEN" \
-            -H "Accept: application/vnd.github.raw" \
-            "https://api.github.com/repos/$SDK_REPO/contents/discord_partner_sdk.aar" \
-            -o android/app/libs/discord_partner_sdk.aar
-
       - name: Unpack Discord SDK
         run: |
+          test -f android/app/libs/discord_partner_sdk.aar
           mkdir sdk
           unzip -q android/app/libs/discord_partner_sdk.aar -d sdk
           HEADER=$(find sdk -name discordpp.h | head -n1)
