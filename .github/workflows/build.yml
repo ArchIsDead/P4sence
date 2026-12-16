@@ -31,7 +31,24 @@ jobs:
 
       - name: Unpack Discord SDK
         run: |
-          test -f android/app/libs/discord_partner_sdk.aar
+          SDK=$(find . -name 'discord_partner_sdk*.aar' -not -path './android/app/build/*' -not -path './sdk/*' | head -n1)
+          if [ -z "$SDK" ]; then
+            for z in $(find . -maxdepth 3 -name '*.zip' -not -path './sdk/*'); do
+              if unzip -l "$z" | grep -q 'discord_partner_sdk.*\.aar'; then
+                mkdir -p /tmp/z
+                unzip -q -o "$z" -d /tmp/z
+                SDK=$(find /tmp/z -name 'discord_partner_sdk*.aar' | head -n1)
+                break
+              fi
+            done
+          fi
+          if [ -z "$SDK" ]; then
+            echo "No discord_partner_sdk aar or sdk zip found in the repo. Files:"
+            git ls-files | head -n 60
+            exit 1
+          fi
+          mkdir -p android/app/libs
+          cp -n "$SDK" android/app/libs/discord_partner_sdk.aar || true
           mkdir sdk
           unzip -q android/app/libs/discord_partner_sdk.aar -d sdk
           HEADER=$(find sdk -name discordpp.h | head -n1)
