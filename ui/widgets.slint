@@ -1,0 +1,296 @@
+import { Theme } from "theme.slint";
+
+export component Btn inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    callback tapped();
+    height: 44px;
+    border-radius: 8px;
+    background: !root.enabled ? Theme.deep : root.primary ? (ta.pressed ? #4752c4 : Theme.blurple) : root.danger ? (ta.pressed ? #a12829 : Theme.red) : (ta.pressed ? Theme.line : Theme.deep);
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.tapped();
+        }
+    }
+    Text {
+        text: root.label;
+        color: !root.enabled ? Theme.muted : (root.primary || root.danger) ? #ffffff : Theme.text;
+        font-size: 15px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in-out property <bool> on;
+    callback flipped();
+    width: 48px;
+    height: 28px;
+    border-radius: 14px;
+    background: root.on ? Theme.green : Theme.line;
+    animate background { duration: 120ms; }
+    Rectangle {
+        x: root.on ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: #ffffff;
+        animate x { duration: 120ms; }
+    }
+    TouchArea {
+        clicked => {
+            root.on = !root.on;
+            root.flipped();
+        }
+    }
+}
+
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in-out property <string> value;
+    callback edited();
+    spacing: 4px;
+    Text {
+        text: root.label;
+        color: Theme.muted;
+        font-size: 12px;
+    }
+    Rectangle {
+        height: 42px;
+        border-radius: 8px;
+        background: Theme.deep;
+        border-width: ti.has-focus ? 1px : 0px;
+        border-color: Theme.blurple;
+        TouchArea {
+            clicked => {
+                ti.focus();
+            }
+        }
+        ti := TextInput {
+            x: 12px;
+            width: parent.width - 24px;
+            height: parent.height;
+            text <=> root.value;
+            font-size: 15px;
+            color: Theme.text;
+            vertical-alignment: center;
+            single-line: true;
+            edited => {
+                root.edited();
+            }
+        }
+        if root.value == "": Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: parent.height;
+            text: root.hint;
+            color: Theme.muted;
+            font-size: 15px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component Seg inherits Rectangle {
+    in property <[string]> items;
+    in-out property <int> current;
+    callback changed();
+    height: 40px;
+    border-radius: 8px;
+    background: Theme.deep;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for it[i] in root.items: Rectangle {
+            border-radius: 6px;
+            background: root.current == i ? Theme.blurple : transparent;
+            TouchArea {
+                clicked => {
+                    root.current = i;
+                    root.changed();
+                }
+            }
+            Text {
+                text: it;
+                color: root.current == i ? #ffffff : Theme.muted;
+                font-size: 14px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component Stepper inherits Rectangle {
+    in property <string> label;
+    in property <string> unit;
+    in property <int> value;
+    callback minus();
+    callback plus();
+    height: 44px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: 15px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Btn {
+            width: 40px;
+            label: "-";
+            tapped => {
+                root.minus();
+            }
+        }
+        Text {
+            width: 64px;
+            text: "" + root.value + root.unit;
+            color: Theme.text;
+            font-size: 15px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Btn {
+            width: 40px;
+            label: "+";
+            tapped => {
+                root.plus();
+            }
+        }
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.panel;
+    border-radius: 12px;
+}
+
+export component Page inherits Flickable {
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        alignment: start;
+        @children
+    }
+}
+
+export component CheckRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> ok;
+    in property <string> action;
+    callback tapped();
+    height: 56px;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 10px;
+            Rectangle {
+                y: (parent.height - 10px) / 2;
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: root.ok ? Theme.green : Theme.yellow;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.label;
+                color: Theme.text;
+                font-size: 15px;
+                overflow: elide;
+            }
+            Text {
+                text: root.hint;
+                color: Theme.muted;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+        if root.action != "" && !root.ok: Rectangle {
+            width: 64px;
+            Text {
+                text: root.action;
+                color: Theme.blurple;
+                font-size: 14px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                clicked => {
+                    root.tapped();
+                }
+            }
+        }
+    }
+}
+
+export component TabItem inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> active;
+    callback tapped();
+    TouchArea {
+        clicked => {
+            root.tapped();
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Rectangle {
+            height: 24px;
+            Path {
+                x: (parent.width - 24px) / 2;
+                width: 24px;
+                height: 24px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.icon;
+                fill: root.active ? Theme.blurple : Theme.muted;
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: 11px;
+            color: root.active ? Theme.blurple : Theme.muted;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component PickRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> chosen;
+    callback tapped();
+    height: 48px;
+    border-radius: 8px;
+    background: ta.pressed ? Theme.line : transparent;
+    ta := TouchArea {
+        clicked => {
+            root.tapped();
+        }
+    }
+    Text {
+        x: 12px;
+        width: parent.width - 24px;
+        text: root.label;
+        color: root.chosen ? Theme.blurple : Theme.text;
+        font-size: 16px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}

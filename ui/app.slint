@@ -1,0 +1,1038 @@
+import { Theme } from "theme.slint";
+import { Btn, Toggle, Field, Seg, Stepper, Card, Page, CheckRow, TabItem, PickRow } from "widgets.slint";
+
+export { Theme }
+
+export struct ProfileRow {
+    id: int,
+    name: string,
+    sub: string,
+    active: bool,
+}
+
+export struct AppRow {
+    label: string,
+    pkg: string,
+    profile: string,
+}
+
+export component App inherits Window {
+    in-out property <int> tab: 0;
+    in-out property <int> sub: 0;
+    in-out property <bool> show-tutorial: false;
+    in-out property <int> step: 0;
+
+    in property <int> phase: 0;
+    in property <string> note;
+    in property <bool> running;
+    in property <string> shown-name;
+    in property <bool> discord-ok;
+    in property <bool> usage-ok;
+    in property <bool> engine-up;
+    in property <string> current-app;
+    in property <[ProfileRow]> profiles;
+    in property <[AppRow]> apps;
+    in property <[string]> logs;
+    in property <string> fallback-name;
+    in property <string> active-name;
+
+    in-out property <string> apps-query;
+    in-out property <int> edit-id: 0;
+    in-out property <string> f-name;
+    in-out property <string> f-app;
+    in-out property <string> f-details;
+    in-out property <string> f-state;
+    in-out property <string> f-details-url;
+    in-out property <string> f-state-url;
+    in-out property <string> f-large;
+    in-out property <string> f-large-text;
+    in-out property <string> f-small;
+    in-out property <string> f-small-text;
+    in-out property <string> f-b1l;
+    in-out property <string> f-b1u;
+    in-out property <string> f-b2l;
+    in-out property <string> f-b2u;
+    in-out property <string> f-minutes;
+    in-out property <int> f-kind: 0;
+    in-out property <int> f-time: 1;
+    in-out property <int> f-display: 0;
+    in-out property <string> draft-error;
+
+    in-out property <string> app-id;
+    in-out property <bool> autoswitch;
+    in-out property <bool> autostart;
+    in-out property <int> detect: 3;
+    in-out property <int> refresh: 4;
+
+    in-out property <bool> pick-open: false;
+    in-out property <string> pick-title;
+
+    property <int> del-armed: 0;
+    property <[string]> t-title: [
+        "Hey, welcome",
+        "Make a Discord app",
+        "Keep Discord around",
+        "Design your status",
+        "Save a few profiles",
+        "Let it follow your apps",
+        "Keep it running",
+        "You're set"
+    ];
+    property <[string]> t-body: [
+        "P4sence puts a custom status on your Discord profile, right from your phone. This quick tour shows how it all works.",
+        "Go to discord.com/developers, create an application and copy its Application ID. Paste it in Settings. That's the only thing you need from there.",
+        "Install the Discord app and sign in on this phone. P4sence talks to it directly, so it has to be installed and logged in.",
+        "Open the Edit tab and set the name, details, state, a timer, images and up to two buttons. The preview shows how it'll look. For images use an art asset key from your app or paste an image link.",
+        "Make as many profiles as you like in the Profiles tab. Tap Use to switch, or edit, copy and delete them whenever.",
+        "In the Auto tab turn on switching, allow usage access, then pick a profile for each app. Your status changes when you open that app.",
+        "Allow notifications and skip battery limits so Android doesn't kill it. Turn on Start on boot in Settings if you want it back after a restart.",
+        "Hit Start on Home and check your Discord profile. Buttons only show for other people, so ask a friend to look. You can replay this tour from Settings."
+    ];
+
+    callback toggle-run();
+    callback settings-changed();
+    callback save-profile(bool);
+    callback new-profile();
+    callback edit-profile(int);
+    callback copy-profile(int);
+    callback delete-profile(int);
+    callback use-profile(int);
+    callback app-tap(string);
+    callback fallback-tap();
+    callback pick-choose(int);
+    callback apps-filter();
+    callback tab-changed(int);
+    callback grant-usage();
+    callback battery();
+    callback notif();
+    callback done-tutorial();
+    callback reconnect();
+    callback clear-logs();
+
+    title: "P4sence";
+    background: Theme.bg;
+
+    VerticalLayout {
+        Rectangle {
+            height: 52px;
+            background: Theme.deep;
+            Image {
+                x: 16px;
+                y: (parent.height - self.height) / 2;
+                width: 28px;
+                height: 28px;
+                source: @image-url("logo.png");
+            }
+            Text {
+                x: 56px;
+                height: parent.height;
+                text: "P4sence";
+                color: Theme.text;
+                font-size: 20px;
+                vertical-alignment: center;
+            }
+            Rectangle {
+                x: parent.width - 28px;
+                y: (parent.height - self.height) / 2;
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                background: root.phase == 2 ? Theme.green : root.phase == 1 ? Theme.yellow : root.phase == 3 ? Theme.red : Theme.muted;
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            if root.tab == 0: Page {
+                Card {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Rectangle {
+                                width: 12px;
+                                Rectangle {
+                                    y: (parent.height - 12px) / 2;
+                                    width: 12px;
+                                    height: 12px;
+                                    border-radius: 6px;
+                                    background: root.phase == 2 ? Theme.green : root.phase == 1 ? Theme.yellow : root.phase == 3 ? Theme.red : Theme.muted;
+                                }
+                            }
+                            Text {
+                                text: root.phase == 2 ? "Live" : root.phase == 1 ? "Working on it" : root.phase == 3 ? "Hit a snag" : "Off";
+                                color: Theme.text;
+                                font-size: 22px;
+                            }
+                        }
+                        Text {
+                            text: root.note;
+                            color: Theme.muted;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        if root.shown-name != "": Text {
+                            text: "Showing: " + root.shown-name;
+                            color: Theme.text;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                Btn {
+                    height: 52px;
+                    label: root.running ? "Stop" : "Start";
+                    primary: !root.running;
+                    danger: root.running;
+                    tapped => {
+                        root.toggle-run();
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 4px;
+                        CheckRow {
+                            label: "Discord app";
+                            hint: root.discord-ok ? "Found on this phone" : "Install it and sign in";
+                            ok: root.discord-ok;
+                        }
+                        CheckRow {
+                            label: "Application ID";
+                            hint: root.app-id != "" ? "Added" : "Paste it in Settings";
+                            ok: root.app-id != "";
+                            action: "Add";
+                            tapped => {
+                                root.tab = 4;
+                                root.sub = 0;
+                            }
+                        }
+                        CheckRow {
+                            label: "Usage access";
+                            hint: root.usage-ok ? "Allowed" : "Needed for Auto switching";
+                            ok: root.usage-ok || !root.autoswitch;
+                            action: "Allow";
+                            tapped => {
+                                root.grant-usage();
+                            }
+                        }
+                        CheckRow {
+                            label: "Background service";
+                            hint: root.engine-up ? "Running" : "Starts with the Start button";
+                            ok: root.engine-up || !root.running;
+                        }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 4px;
+                        Text {
+                            text: "In use";
+                            color: Theme.muted;
+                            font-size: 12px;
+                        }
+                        Text {
+                            text: root.active-name == "" ? "Nothing yet" : root.active-name;
+                            color: Theme.text;
+                            font-size: 16px;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+
+            if root.tab == 1: Page {
+                Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 10px;
+                        Text {
+                            text: "Preview";
+                            color: Theme.muted;
+                            font-size: 12px;
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Rectangle {
+                                width: 72px;
+                                height: 72px;
+                                border-radius: 10px;
+                                background: Theme.deep;
+                                Text {
+                                    width: parent.width - 8px;
+                                    x: 4px;
+                                    text: root.f-large == "" ? "image" : root.f-large;
+                                    color: Theme.muted;
+                                    font-size: 11px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: (root.f-kind == 0 ? "Playing " : root.f-kind == 1 ? "Listening to " : "Watching ") + (root.f-app == "" ? "P4sence" : root.f-app);
+                                    color: Theme.text;
+                                    font-size: 14px;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: root.f-details;
+                                    color: Theme.text;
+                                    font-size: 13px;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: root.f-state;
+                                    color: Theme.muted;
+                                    font-size: 13px;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: root.f-time == 0 ? "" : root.f-time == 1 ? "00:00 elapsed" : (root.f-minutes == "" ? "5" : root.f-minutes) + ":00 left";
+                                    color: Theme.green;
+                                    font-size: 12px;
+                                }
+                            }
+                        }
+                        if root.f-b1l != "": Rectangle {
+                            height: 34px;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            Text {
+                                text: root.f-b1l;
+                                color: Theme.text;
+                                font-size: 14px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if root.f-b2l != "": Rectangle {
+                            height: 34px;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            Text {
+                                text: root.f-b2l;
+                                color: Theme.text;
+                                font-size: 14px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+                Field {
+                    label: "Profile name";
+                    hint: "Only you see this";
+                    value <=> root.f-name;
+                }
+                Field {
+                    label: "App name";
+                    hint: "Top line of your status";
+                    value <=> root.f-app;
+                }
+                Seg {
+                    items: ["Playing", "Listening", "Watching"];
+                    current <=> root.f-kind;
+                }
+                Field {
+                    label: "Details";
+                    hint: "What you're doing";
+                    value <=> root.f-details;
+                }
+                Field {
+                    label: "State";
+                    hint: "Second line";
+                    value <=> root.f-state;
+                }
+                Text {
+                    text: "Show in status text";
+                    color: Theme.muted;
+                    font-size: 12px;
+                }
+                Seg {
+                    items: ["Name", "State", "Details"];
+                    current <=> root.f-display;
+                }
+                Text {
+                    text: "Timer";
+                    color: Theme.muted;
+                    font-size: 12px;
+                }
+                Seg {
+                    items: ["None", "Elapsed", "Countdown"];
+                    current <=> root.f-time;
+                }
+                if root.f-time == 2: Field {
+                    label: "Countdown minutes";
+                    hint: "5";
+                    value <=> root.f-minutes;
+                }
+                Field {
+                    label: "Large image";
+                    hint: "Asset key or image link";
+                    value <=> root.f-large;
+                }
+                Field {
+                    label: "Large image text";
+                    hint: "Shows on hover";
+                    value <=> root.f-large-text;
+                }
+                Field {
+                    label: "Small image";
+                    hint: "Asset key or image link";
+                    value <=> root.f-small;
+                }
+                Field {
+                    label: "Small image text";
+                    hint: "Shows on hover";
+                    value <=> root.f-small-text;
+                }
+                Field {
+                    label: "Details link";
+                    hint: "https://";
+                    value <=> root.f-details-url;
+                }
+                Field {
+                    label: "State link";
+                    hint: "https://";
+                    value <=> root.f-state-url;
+                }
+                Field {
+                    label: "Button 1 label";
+                    hint: "Join me";
+                    value <=> root.f-b1l;
+                }
+                Field {
+                    label: "Button 1 link";
+                    hint: "https://";
+                    value <=> root.f-b1u;
+                }
+                Field {
+                    label: "Button 2 label";
+                    hint: "Website";
+                    value <=> root.f-b2l;
+                }
+                Field {
+                    label: "Button 2 link";
+                    hint: "https://";
+                    value <=> root.f-b2u;
+                }
+                Text {
+                    text: "You can't see your own buttons. Ask a friend to check.";
+                    color: Theme.muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+                if root.draft-error != "": Text {
+                    text: root.draft-error;
+                    color: Theme.red;
+                    font-size: 14px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Btn {
+                        label: "Save";
+                        tapped => {
+                            root.save-profile(false);
+                        }
+                    }
+                    Btn {
+                        label: "Save and use";
+                        primary: true;
+                        tapped => {
+                            root.save-profile(true);
+                        }
+                    }
+                }
+            }
+
+            if root.tab == 2: Page {
+                HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: "Your profiles";
+                        color: Theme.text;
+                        font-size: 18px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Btn {
+                        width: 90px;
+                        label: "New";
+                        primary: true;
+                        tapped => {
+                            root.new-profile();
+                        }
+                    }
+                }
+                for p in root.profiles: Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                Text {
+                                    text: p.name;
+                                    color: Theme.text;
+                                    font-size: 16px;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: p.sub;
+                                    color: Theme.muted;
+                                    font-size: 13px;
+                                    overflow: elide;
+                                }
+                            }
+                            if p.active: Rectangle {
+                                width: 56px;
+                                height: 24px;
+                                border-radius: 12px;
+                                background: Theme.blurple;
+                                Text {
+                                    text: "In use";
+                                    color: #ffffff;
+                                    font-size: 12px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Btn {
+                                label: "Use";
+                                primary: !p.active;
+                                enabled: !p.active;
+                                tapped => {
+                                    root.use-profile(p.id);
+                                }
+                            }
+                            Btn {
+                                label: "Edit";
+                                tapped => {
+                                    root.edit-profile(p.id);
+                                }
+                            }
+                            Btn {
+                                label: "Copy";
+                                tapped => {
+                                    root.copy-profile(p.id);
+                                }
+                            }
+                            Btn {
+                                label: root.del-armed == p.id ? "Sure?" : "Delete";
+                                danger: root.del-armed == p.id;
+                                tapped => {
+                                    if (root.del-armed == p.id) {
+                                        root.del-armed = 0;
+                                        root.delete-profile(p.id);
+                                    } else {
+                                        root.del-armed = p.id;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.tab == 3: Page {
+                Card {
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text {
+                                text: "Switch with my apps";
+                                color: Theme.text;
+                                font-size: 16px;
+                            }
+                            Text {
+                                text: "Changes your status when you open an app below";
+                                color: Theme.muted;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        Toggle {
+                            on <=> root.autoswitch;
+                            flipped => {
+                                root.settings-changed();
+                            }
+                        }
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 4px;
+                        CheckRow {
+                            label: "Usage access";
+                            hint: root.usage-ok ? "Allowed" : "Android needs you to allow this once";
+                            ok: root.usage-ok;
+                            action: "Allow";
+                            tapped => {
+                                root.grant-usage();
+                            }
+                        }
+                    }
+                }
+                Card {
+                    Rectangle {
+                        height: 64px;
+                        TouchArea {
+                            clicked => {
+                                root.fallback-tap();
+                            }
+                        }
+                        VerticalLayout {
+                            padding: 14px;
+                            alignment: center;
+                            Text {
+                                text: "When no app matches";
+                                color: Theme.muted;
+                                font-size: 12px;
+                            }
+                            Text {
+                                text: root.fallback-name == "" ? "Clear my status" : "Show " + root.fallback-name;
+                                color: Theme.blurple;
+                                font-size: 16px;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+                Field {
+                    label: "Search apps";
+                    hint: "Type a name";
+                    value <=> root.apps-query;
+                    edited => {
+                        root.apps-filter();
+                    }
+                }
+                Card {
+                    VerticalLayout {
+                        padding: 6px;
+                        for a in root.apps: Rectangle {
+                            height: 52px;
+                            border-radius: 8px;
+                            background: ta.pressed ? Theme.line : transparent;
+                            ta := TouchArea {
+                                clicked => {
+                                    root.app-tap(a.pkg);
+                                }
+                            }
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 8px;
+                                Text {
+                                    text: a.label;
+                                    color: Theme.text;
+                                    font-size: 15px;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    width: 110px;
+                                    text: a.profile == "" ? "none" : a.profile;
+                                    color: a.profile == "" ? Theme.muted : Theme.blurple;
+                                    font-size: 14px;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.tab == 4: Page {
+                Seg {
+                    items: ["Options", "Logs"];
+                    current <=> root.sub;
+                }
+                if root.sub == 0: Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        Field {
+                            label: "Application ID";
+                            hint: "From discord.com/developers";
+                            value <=> root.app-id;
+                            edited => {
+                                root.settings-changed();
+                            }
+                        }
+                        Text {
+                            text: "General Information page of your Discord app.";
+                            color: Theme.muted;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if root.sub == 0: Card {
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        Text {
+                            text: "Dark theme";
+                            color: Theme.text;
+                            font-size: 16px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Toggle {
+                            on <=> Theme.dark;
+                            flipped => {
+                                root.settings-changed();
+                            }
+                        }
+                    }
+                }
+                if root.sub == 0: Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 6px;
+                        Stepper {
+                            label: "Check open app every";
+                            unit: "s";
+                            value: root.detect;
+                            minus => {
+                                root.detect = Math.max(1, root.detect - 1);
+                                root.settings-changed();
+                            }
+                            plus => {
+                                root.detect = Math.min(30, root.detect + 1);
+                                root.settings-changed();
+                            }
+                        }
+                        Stepper {
+                            label: "Refresh status every";
+                            unit: "m";
+                            value: root.refresh;
+                            minus => {
+                                root.refresh = Math.max(1, root.refresh - 1);
+                                root.settings-changed();
+                            }
+                            plus => {
+                                root.refresh = Math.min(60, root.refresh + 1);
+                                root.settings-changed();
+                            }
+                        }
+                    }
+                }
+                if root.sub == 0: Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Text {
+                                text: "Start on boot";
+                                color: Theme.text;
+                                font-size: 16px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Toggle {
+                                on <=> root.autostart;
+                                flipped => {
+                                    root.settings-changed();
+                                }
+                            }
+                        }
+                        Btn {
+                            label: "Skip battery limits";
+                            tapped => {
+                                root.battery();
+                            }
+                        }
+                        Btn {
+                            label: "Allow notifications";
+                            tapped => {
+                                root.notif();
+                            }
+                        }
+                        Btn {
+                            label: "Replay the tour";
+                            tapped => {
+                                root.step = 0;
+                                root.show-tutorial = true;
+                            }
+                        }
+                    }
+                }
+                if root.sub == 1: Card {
+                    VerticalLayout {
+                        padding: 4px;
+                        CheckRow {
+                            label: "Discord app";
+                            hint: root.discord-ok ? "Found" : "Not found";
+                            ok: root.discord-ok;
+                        }
+                        CheckRow {
+                            label: "Usage access";
+                            hint: root.usage-ok ? "Allowed" : "Off";
+                            ok: root.usage-ok;
+                        }
+                        CheckRow {
+                            label: "Service";
+                            hint: root.engine-up ? "Running" : "Stopped";
+                            ok: root.engine-up;
+                        }
+                        CheckRow {
+                            label: "Open app";
+                            hint: root.current-app == "" ? "Nothing seen yet" : root.current-app;
+                            ok: root.current-app != "";
+                        }
+                    }
+                }
+                if root.sub == 1: HorizontalLayout {
+                    spacing: 10px;
+                    Btn {
+                        label: "Reconnect Discord";
+                        tapped => {
+                            root.reconnect();
+                        }
+                    }
+                    Btn {
+                        label: "Clear logs";
+                        tapped => {
+                            root.clear-logs();
+                        }
+                    }
+                }
+                if root.sub == 1: Card {
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 6px;
+                        if root.logs.length == 0: Text {
+                            text: "Nothing logged yet";
+                            color: Theme.muted;
+                            font-size: 13px;
+                        }
+                        for l in root.logs: Text {
+                            text: l;
+                            color: Theme.text;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 60px;
+            background: Theme.deep;
+            HorizontalLayout {
+                TabItem {
+                    label: "Home";
+                    icon: "M3 11 L12 3 L21 11 L21 21 L15 21 L15 14 L9 14 L9 21 L3 21 Z";
+                    active: root.tab == 0;
+                    tapped => {
+                        root.tab = 0;
+                        root.tab-changed(0);
+                    }
+                }
+                TabItem {
+                    label: "Edit";
+                    icon: "M4 20 L4 16 L15 5 L19 9 L8 20 Z M16.5 3.5 L18.5 1.5 L22.5 5.5 L20.5 7.5 Z";
+                    active: root.tab == 1;
+                    tapped => {
+                        root.tab = 1;
+                        root.tab-changed(1);
+                    }
+                }
+                TabItem {
+                    label: "Profiles";
+                    icon: "M4 5 H20 V8 H4 Z M4 10.5 H20 V13.5 H4 Z M4 16 H20 V19 H4 Z";
+                    active: root.tab == 2;
+                    tapped => {
+                        root.tab = 2;
+                        root.tab-changed(2);
+                    }
+                }
+                TabItem {
+                    label: "Auto";
+                    icon: "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z";
+                    active: root.tab == 3;
+                    tapped => {
+                        root.tab = 3;
+                        root.tab-changed(3);
+                    }
+                }
+                TabItem {
+                    label: "Settings";
+                    icon: "M4 6 H20 V8 H4 Z M8 3 H11 V11 H8 Z M4 11 H20 V13 H4 Z M14 8 H17 V16 H14 Z M4 16 H20 V18 H4 Z M6 13 H9 V21 H6 Z";
+                    active: root.tab == 4;
+                    tapped => {
+                        root.tab = 4;
+                        root.tab-changed(4);
+                    }
+                }
+            }
+        }
+    }
+
+    if root.pick-open: Rectangle {
+        background: #000000b0;
+        TouchArea {
+            clicked => {
+                root.pick-open = false;
+            }
+        }
+        Rectangle {
+            x: 24px;
+            width: parent.width - 48px;
+            height: Math.min(parent.height - 120px, 96px + (root.profiles.length + 1) * 48px);
+            y: (parent.height - self.height) / 2;
+            background: Theme.panel;
+            border-radius: 14px;
+            TouchArea { }
+            VerticalLayout {
+                padding: 16px;
+                spacing: 8px;
+                Text {
+                    text: root.pick-title;
+                    color: Theme.text;
+                    font-size: 17px;
+                    overflow: elide;
+                }
+                Flickable {
+                    VerticalLayout {
+                        alignment: start;
+                        PickRow {
+                            label: "None";
+                            tapped => {
+                                root.pick-choose(0);
+                            }
+                        }
+                        for p in root.profiles: PickRow {
+                            label: p.name;
+                            tapped => {
+                                root.pick-choose(p.id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.show-tutorial: Rectangle {
+        background: Theme.bg;
+        TouchArea { }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            HorizontalLayout {
+                alignment: end;
+                Rectangle {
+                    width: 70px;
+                    height: 36px;
+                    Text {
+                        text: "Skip";
+                        color: Theme.muted;
+                        font-size: 15px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        clicked => {
+                            root.show-tutorial = false;
+                            root.done-tutorial();
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 96px;
+                Image {
+                    x: (parent.width - 96px) / 2;
+                    width: 96px;
+                    height: 96px;
+                    source: @image-url("logo.png");
+                }
+            }
+            Text {
+                text: root.t-title[root.step];
+                color: Theme.text;
+                font-size: 26px;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.t-body[root.step];
+                color: Theme.muted;
+                font-size: 16px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+            if root.step == 6: Btn {
+                label: "Allow notifications";
+                tapped => {
+                    root.notif();
+                }
+            }
+            if root.step == 6: Btn {
+                label: "Skip battery limits";
+                tapped => {
+                    root.battery();
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                for n[i] in root.t-title: Rectangle {
+                    width: root.step == i ? 22px : 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: root.step == i ? Theme.blurple : Theme.line;
+                    animate width { duration: 150ms; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Btn {
+                    label: "Back";
+                    enabled: root.step > 0;
+                    tapped => {
+                        root.step = root.step - 1;
+                    }
+                }
+                Btn {
+                    label: root.step == 7 ? "Let's go" : "Next";
+                    primary: true;
+                    tapped => {
+                        if (root.step == 7) {
+                            root.show-tutorial = false;
+                            root.done-tutorial();
+                        } else {
+                            root.step = root.step + 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
