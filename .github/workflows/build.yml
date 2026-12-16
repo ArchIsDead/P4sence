@@ -1,0 +1,90 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Fetch Discord SDK
+        env:
+          SDK_REPO: ${{ secrets.SDK_REPO }}
+          SDK_TOKEN: ${{ secrets.SDK_TOKEN }}
+        run: |
+          curl -fsSL \
+            -H "Authorization: Bearer $SDK_TOKEN" \
+            -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/$SDK_REPO/contents/discord_partner_sdk.aar" \
+            -o android/app/libs/discord_partner_sdk.aar
+
+      - name: Unpack Discord SDK
+        run: |
+          mkdir sdk
+          unzip -q android/app/libs/discord_partner_sdk.aar -d sdk
+          HEADER=$(find sdk -name discordpp.h | head -n1)
+          LIB=$(find sdk -path '*arm64-v8a*' -name 'libdiscord_partner_sdk.so' | head -n1)
+          test -n "$HEADER"
+          test -n "$LIB"
+          echo "DISCORD_SDK_INCLUDE=$PWD/$(dirname "$HEADER")" >> "$GITHUB_ENV"
+          echo "DISCORD_SDK_LIB=$PWD/$(dirname "$LIB")" >> "$GITHUB_ENV"
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build native library
+        run: cargo ndk -t arm64-v8a -p 26 -o android/app/src/main/jniLibs build --release
+
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > android/app/release.jks
+            echo "KEYSTORE_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -keystore android/app/release.jks -alias p4 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass p4sence-ci -keypass p4sence-ci -dname "CN=P4sence"
+            echo "KEYSTORE_PASS=p4sence-ci" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE_PATH=$PWD/android/app/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: gradle -p android :app:assembleRelease --no-daemon
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk P4sence.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: P4sence 1.0.${{ github.run_number }}
+          files: P4sence.apk
+          make_latest: true
